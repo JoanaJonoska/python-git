@@ -1,6 +1,6 @@
 # test_script.py
 import unittest
-from script import calculate_actuator_torque
+from src.robot import calculate_actuator_torque
 
 class TestRobotActuator(unittest.TestCase):
 
