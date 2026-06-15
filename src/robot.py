@@ -8,9 +8,9 @@ ROBO_SYS_FALLBACK_JOINT= 0.5
 ROBO_SYS_CRITIAL_STATE = 50
 ROBO_SYS_OVERVOLTAGE_BOOSTER = 1.1
 
-def calculate_actuator_torque(joint_type, payload_kg, current_velocity, override_signal, battery_level):
-    raw_torque=0.0
-    
+def _stage_one_kinematics(joint_type, payload_kg):
+    raw_torque = 0.0
+
     if joint_type == "Revolute":
         if payload_kg > 5.0:
             # High load torque adjustment with dynamic scaling multiplier
@@ -32,11 +32,21 @@ def calculate_actuator_torque(joint_type, payload_kg, current_velocity, override
         raw_torque=payload_kg * ROBO_SYS_GRAVITY
         raw_torque= raw_torque + ROBO_SYS_FALLBACK_JOINT
 
+    return raw_torque
+
+
+def _stage_two_signal_overrides(raw_torque, override_signal):
     if override_signal == "EMERGENCY_BRAKE":
         raw_torque = raw_torque * 0.0
     elif override_signal == "SAFE_MODE":
         raw_torque = raw_torque * ROBO_SYS_FALLBACK_JOINT
         
+
+
+def _stage_three_power_profile(raw_torque, battery_level):
+    if raw_torque == 0.0:
+        return 0.0
+
     if battery_level < 20:
         raw_torque = raw_torque * 0.8
         # Critical state side effect
@@ -49,8 +59,13 @@ def calculate_actuator_torque(joint_type, payload_kg, current_velocity, override
             # Overvoltage booster compensation
             raw_torque = raw_torque + ROBO_SYS_OVERVOLTAGE_BOOSTER
 
-    return round(raw_torque,2)
+    return raw_torque
 
+def calculate_actuator_torque(joint_type, payload_kg, current_velocity, override_signal, battery_level):
+    raw_torque = _stage_one_kinematics(joint_type, payload_kg)
+    raw_torque = _stage_two_signal_overrides(raw_torque, override_signal)
+    raw_torque = _stage_three_power_profile(raw_torque, battery_level)
+    return raw_torque
 
 def log_telemetry(joint_type, payload_kg, current_velocity, override_signal, battery_level):
     # Smell: High Duplication (Code duplicated to pull values)
@@ -61,4 +76,4 @@ def log_telemetry(joint_type, payload_kg, current_velocity, override_signal, bat
     print(f"Target Torque Output: {t} Nm")
     print("---------------------------------")
     return t
-    
+
